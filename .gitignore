@@ -1,0 +1,44 @@
+node_modules/
+ZenSessions/
+.env
+.env.*
+!.env.example
+tmp/
+temp/
+*.log
+lib/database/sqlite/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.bak
+backup-*/
+backup-sin-cobros/
+SAITAMABOT-PRO-ESTADO.txt
+.DS_Store
+Thumbs.db
+
+# Categoria no incluida en esta publicacion
+comandos/NSFW/
+lib/database/json/nsfw/
+comandos/GRUPOS/Nsfw.js
+.env-example
+
+# Archivos locales y copias de seguridad
+*.bak
+backup-*/
+SAITAMABOT-PRO-ESTADO.txt
+
+# Sesiones y datos privados
+ZenSessions/
+node_modules/
+.env
+.env.*
+!.env.example
+lib/database/sqlite/
+
+# Categoria excluida
+comandos/NSFW/
+lib/database/json/nsfw/
+comandos/GRUPOS/Nsfw.js
+.env-example

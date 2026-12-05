@@ -1,0 +1,26 @@
+[phases.setup]
+nixPkgs = [
+  "...",
+  "ffmpeg",
+  "python3",
+  "gcc",
+  "gnumake",
+  "pkg-config"
+]
+
+nixLibs = [
+  "...",
+  "gcc-unwrapped"
+]
+
+[phases.build]
+cmds = [
+  "...",
+  "npm run build-release --prefix node_modules/better-sqlite3"
+]
+
+[variables]
+NODE_ENV = "production"
+
+[start]
+cmd = "npm start"
