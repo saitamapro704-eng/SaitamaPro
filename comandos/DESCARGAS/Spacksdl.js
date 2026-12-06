@@ -21,6 +21,14 @@ export default new ZenCommand('spacksdl')
       const data = await downloadStickerly(url);
       const pack = await buildStickerPack(data);
 
+      if (!pack?.archive?.length) {
+        throw new Error('El archivo del paquete está vacío.');
+      }
+
+      if (!Array.isArray(pack.stickers) || pack.stickers.length === 0) {
+        throw new Error('El paquete no contiene stickers válidos.');
+      }
+
       if (typeof ctx.sock.sendStickerPack !== 'function') {
         throw new Error(
           'Esta versión de Zyrix no tiene disponible sendStickerPack().'
@@ -29,8 +37,8 @@ export default new ZenCommand('spacksdl')
 
       await ctx.sock.sendStickerPack(ctx.chat, {
         pack: pack.archive,
-        packName: pack.name,
-        packPublisher: pack.publisher,
+        name: pack.name,
+        publisher: pack.publisher,
         packDescription: pack.description,
         stickers: pack.stickers
       });
@@ -41,7 +49,7 @@ export default new ZenCommand('spacksdl')
       await ctx.react('❌');
 
       return ctx.reply(
-        `No se pudo crear el paquete de stickers.\n\n` +
+        `No se pudo enviar el paquete de stickers.\n\n` +
         `Motivo: ${error.message || 'Error desconocido'}`
       );
     }
