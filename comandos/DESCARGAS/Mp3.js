@@ -6,14 +6,14 @@ import path from 'path';
 import { rm } from 'fs/promises';
 import { pipeline } from 'stream/promises';
 
-const API_URL = 'https://api.azbry.com/api/download/ytplay';
+const API_URL = 'https://api-faa.my.id/faa/ytplay';
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
 
 async function searchAudio(query) {
   const { data } = await axios.get(API_URL, {
-    params: { q: query },
+    params: { query },
     timeout: 60000,
     headers: {
       'User-Agent': USER_AGENT,
@@ -21,9 +21,9 @@ async function searchAudio(query) {
     }
   });
 
-  if (!data?.status || !data?.result?.download) {
+  if (!data?.status || !data?.result?.mp3) {
     throw new Error(
-      data?.message || 'No se encontraron resultados de audio'
+      data?.message || 'La API no encontró un audio disponible.'
     );
   }
 
@@ -31,14 +31,19 @@ async function searchAudio(query) {
 
   return {
     title: result.title || 'Audio de YouTube',
-    channel: result.channel || 'Desconocido',
+    channel: result.author || 'Desconocido',
     thumbnail: result.thumbnail || '',
-    duration: result.duration || 'No disponible',
-    download: result.download
+    duration: result.duration_timestamp ||
+      (result.duration ? `${result.duration} segundos` : 'No disponible'),
+    download: result.mp3
   };
 }
 
 async function downloadAudio(url, outputPath) {
+  if (!url || !/^https?:\/\//i.test(url)) {
+    throw new Error('La API devolvió un enlace MP3 inválido.');
+  }
+
   const response = await axios({
     url,
     method: 'GET',
@@ -46,7 +51,8 @@ async function downloadAudio(url, outputPath) {
     timeout: 120000,
     maxRedirects: 10,
     headers: {
-      'User-Agent': USER_AGENT
+      'User-Agent': USER_AGENT,
+      Accept: 'audio/mpeg,audio/*,*/*'
     }
   });
 
@@ -59,7 +65,7 @@ async function downloadAudio(url, outputPath) {
     !fs.existsSync(outputPath) ||
     fs.statSync(outputPath).size < 1000
   ) {
-    throw new Error('El archivo de audio está vacío o incompleto');
+    throw new Error('El archivo de audio está vacío o incompleto.');
   }
 }
 
@@ -110,12 +116,10 @@ export default new ZenCommand('mp3')
     try {
       console.log(`[MP3] Buscando: ${query}`);
 
-      // 1. Buscar canción en la API ytplay.
       const song = await searchAudio(query);
 
       console.log(`[MP3] Resultado: ${song.title}`);
 
-      // 2. Enviar tarjeta con miniatura.
       const caption = createCaption(song);
 
       if (song.thumbnail) {
@@ -131,16 +135,16 @@ export default new ZenCommand('mp3')
         await ctx.reply(caption);
       }
 
-      // 3. Descargar audio MP3.
       await ctx.react('⏳');
 
       console.log('[MP3] Descargando audio...');
 
       await downloadAudio(song.download, outputPath);
 
-      console.log('[MP3] Audio descargado correctamente');
+      console.log(
+        `[MP3] Audio descargado: ${fs.statSync(outputPath).size} bytes`
+      );
 
-      // 4. Enviar audio.
       await ctx.sock.sendMessage(
         ctx.chat,
         {
@@ -151,7 +155,6 @@ export default new ZenCommand('mp3')
         { quoted: ctx.rawMsg }
       );
 
-      // 5. Guardar usuario después del envío.
       await user.save();
 
       await ctx.react('✅');

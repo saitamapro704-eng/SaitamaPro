@@ -2,6 +2,27 @@ import { ZenCommand } from '../../lib/core/factory.js';
 import { ZenConfig } from '../../zen.config.js';
 import { searchStickerly } from '../../lib/stickerly/api.js';
 
+const MAX_RESULTS = 7;
+
+function cleanText(value, fallback = '') {
+  return String(value ?? fallback)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function validStickerlyUrl(value) {
+  try {
+    const parsed = new URL(String(value || ''));
+
+    return (
+      parsed.protocol === 'https:' &&
+      ['sticker.ly', 'www.sticker.ly'].includes(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default new ZenCommand('spacks')
   .addAlias('stickerpacks', 'stickerly')
   .setCooldown(5)
@@ -10,39 +31,57 @@ export default new ZenCommand('spacks')
   .setUsage('<búsqueda>')
   .onExecute(async (ctx) => {
     const query = ctx.args.join(' ').trim();
-    const prefix = ZenConfig.prefix;
+    const prefix = ZenConfig.prefix || '.';
 
     if (!query) {
       return ctx.reply(
-        `✦ Escribe el nombre del paquete que deseas buscar.\n\nEjemplo: ${prefix}spacks Emma Myers`
+        `✦ Escribe el nombre del paquete que deseas buscar.\n\n` +
+        `Ejemplo: ${prefix}spacks Emma Myers`
       );
     }
 
     await ctx.react('🔎');
 
     try {
-      const results = (await searchStickerly(query)).slice(0, 6);
+      const response = await searchStickerly(query);
+
+      if (!Array.isArray(response)) {
+        throw new Error('La API devolvió una respuesta no válida.');
+      }
+
+      const results = response
+        .filter(item => item && validStickerlyUrl(item.url))
+        .slice(0, MAX_RESULTS);
 
       if (!results.length) {
-        return ctx.reply('No encontré paquetes de stickers para esa búsqueda.');
+        await ctx.react('❌');
+        return ctx.reply(
+          'No encontré paquetes de stickers para esa búsqueda.'
+        );
       }
 
       const rows = results.map((item, index) => {
-        const url = item.url || '';
-        const name = String(item.name || `Paquete ${index + 1}`);
-        const author = String(item.author || 'Desconocido');
-        const count = Number(item.stickerCount || 0);
+        const name = cleanText(
+          item.name,
+          `Paquete ${index + 1}`
+        );
+
+        const author = cleanText(
+          item.author,
+          'Desconocido'
+        );
+
+        const count = Number(item.stickerCount) || 0;
+        const views = Number(item.viewCount) || 0;
 
         return {
-          id: `${prefix}spacksdl ${url}`,
+          id: `${prefix}spacksdl ${item.url}`,
           title: `${index + 1}. ${name}`.slice(0, 60),
-          description: `Autor: ${author} • Stickers: ${count}`.slice(0, 72)
+          description:
+            `Autor: ${author} • Stickers: ${count} • Vistas: ${views}`
+              .slice(0, 72)
         };
-      }).filter((row) => row.id.trim().split(/\s+/).length > 1);
-
-      if (!rows.length) {
-        return ctx.reply('Los resultados no contienen enlaces válidos.');
-      }
+      });
 
       const first = results[0];
 
@@ -54,26 +93,37 @@ export default new ZenCommand('spacks')
           `⌕ Búsqueda: ${query}\n` +
           `▢ Resultados: ${rows.length}\n\n` +
           `Selecciona un paquete para descargarlo.`,
-        footer: ZenConfig.botName || 'SaitamaBot PRO',
-        image: first?.thumbnailUrl || undefined,
-        buttons: [{
-          type: 'single_select',
-          title: 'Ver paquetes',
-          sections: [{
-            title: 'Resultados de Sticker.ly',
-            rows
-          }]
-        }],
+        footer: ZenConfig.botName || 'SAITAMABOT PRO',
+        image: first.thumbnailUrl || undefined,
+        buttons: [
+          {
+            type: 'single_select',
+            title: 'Ver paquetes',
+            sections: [
+              {
+                title: 'Resultados de Sticker.ly',
+                rows
+              }
+            ]
+          }
+        ],
         messageParamsJson: '',
         quoted: ctx.rawMsg
       });
 
       await ctx.react('✅');
+
     } catch (error) {
-      console.error('[SPACKS]', error?.response?.data || error);
+      console.error(
+        '[SPACKS]',
+        error?.response?.data || error
+      );
+
       await ctx.react('❌');
+
       return ctx.reply(
-        `No se pudo buscar en Sticker.ly.\n${error.message || 'Error desconocido'}`
+        `No se pudo buscar en Sticker.ly.\n\n` +
+        `Motivo: ${error.message || 'Error desconocido'}`
       );
     }
   });

@@ -38,35 +38,32 @@ export default new ZenCommand('saudio')
   .setCooldown(3)
   .setCategory('convertidores')
   .requireRegistration()
-  .setUsage('(responder a un video)')
+  .setUsage('(envía un video con .saudio o responde a uno)')
   .onExecute(async (ctx) => {
-    const quoted = findQuoted(ctx.rawMsg.message);
+    const rawMessage = ctx.rawMsg?.message || ctx.rawMsg;
+    const current = unwrap(rawMessage);
+    const quoted = findQuoted(rawMessage);
 
-    if (!quoted) {
-      await ctx.react('⚠️');
-      return ctx.reply(
-        `『 ⚠️ 』 *VIDEO REQUERIDO*\n\n` +
-        `> Responde directamente a un video con audio.\n` +
-        `> _Ejemplo: ${ZenConfig.prefix}saudio_`
-      );
-    }
-
-    const source = unwrap(quoted);
+    const source = quoted ? unwrap(quoted) : current;
     const video = source.videoMessage;
 
     if (!video) {
       await ctx.react('⚠️');
       return ctx.reply(
-        `『 ⚠️ 』 *FORMATO NO SOPORTADO*\n\n` +
-        `> El mensaje citado debe contener un video.`
+        `『 ⚠️ 』 *VIDEO REQUERIDO*\n\n` +
+        `> Envía un video con ${ZenConfig.prefix}saudio en el caption.\n` +
+        `> También puedes responder directamente a un video.\n\n` +
+        `> Duración máxima: 15 segundos.`
       );
     }
 
-    if (Number(video.seconds || 0) > 9.5) {
+    const duration = Number(video.seconds || 0);
+
+    if (duration > 15) {
       await ctx.react('⚠️');
       return ctx.reply(
         `『 ⚠️ 』 *VIDEO MUY LARGO*\n\n` +
-        `> El video debe durar como máximo 9,5 segundos.`
+        `> El video debe durar como máximo 15 segundos.`
       );
     }
 
@@ -75,12 +72,11 @@ export default new ZenCommand('saudio')
     let phase = 'descarga';
 
     try {
-      // Descargar usando el mensaje completo, igual que el comando sticker.
       const buffer = Buffer.from(
         await ctx.sock.downloadMedia(source, 'video')
       );
 
-      if (!buffer || buffer.length < 32) {
+      if (!buffer.length) {
         throw new Error('La descarga del video está vacía.');
       }
 
@@ -100,9 +96,11 @@ export default new ZenCommand('saudio')
       ]);
 
       const timestamp = Math.floor(Date.now() / 1000);
+      const seconds = Math.max(1, Math.ceil(duration || 9));
 
       phase = 'envío';
 
+      // El audio va DENTRO de StickerMessage.audioMessage.
       const message = {
         audioStickerMessage: {
           message: {
@@ -119,6 +117,7 @@ export default new ZenCommand('saudio')
               height: 512,
               isAnimated: true,
               emojis: '🔊',
+
               audioMessage: {
                 url: audioUpload.url,
                 directPath: audioUpload.directPath,
@@ -128,10 +127,7 @@ export default new ZenCommand('saudio')
                 fileEncSha256: audioUpload.fileEncSha256,
                 fileLength: audioUpload.fileLength,
                 mediaKeyTimestamp: timestamp,
-                seconds: Math.max(
-                  1,
-                  Math.ceil(Number(video.seconds || 1))
-                ),
+                seconds,
                 ptt: false
               }
             }
@@ -157,7 +153,7 @@ export default new ZenCommand('saudio')
       return ctx.reply(
         `『 ❌ 』 *ERROR AL CREAR STICKER CON AUDIO*\n\n` +
         `> Falló la etapa: ${phase}.\n` +
-        `> Revisa el registro de Termux.`
+        `> ${error.message || 'Error desconocido.'}`
       );
     }
   });

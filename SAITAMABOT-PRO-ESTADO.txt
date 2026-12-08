@@ -1,0 +1,11 @@
+SAITAMABOT PRO 2.0.0 — adaptación inicial desde el ZIP ZenBot
+
+Incluido:
+- Renombrado de paquete y branding principal a SAITAMABOT PRO.
+- Decoración nueva del menú y textos de identidad visibles localizados.
+- Newsletter configurable por variables de entorno (NEWSLETTER_JID, NEWSLETTER_NAME, NEWSLETTER_URL).
+- Modo estacional Lima: 11 de diciembre a 10 de enero; etiqueta de temporada en el menú.
+- Variables preparadas para Delirius, Shilpy y ACRCloud.
+- Sin node_modules, .env, sesiones ni .git.
+
+No afirmar como terminado: el ZIP original no contenía un plugin Sticker.ly/.spacks ni un comando Shazam listo. Las variables API son configuración, no una integración automática. Se requieren URLs/documentación y credenciales válidas para programar y probar esos módulos. El proyecto no se pudo probar conectado a WhatsApp desde este entorno.
